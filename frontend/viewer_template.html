@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { margin: 0; }
+        canvas { display: block; }
+    </style>
+    <!-- Load Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+    <div id="container"></div>
+    <script>
+        // Data injected from Python
+        const designData = __DESIGN_DATA__;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xeeeeee);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('container').appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        
+        // Add lights
+        const ambientLight = new THREE.AmbientLight(0x404040); 
+        scene.add(ambientLight);
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        scene.add(directionalLight);
+
+        // Render components
+        if (designData && designData.components) {
+            designData.components.forEach(comp => {
+                if (comp.type === 'pipe') {
+                    // Create cylinder for pipe
+                    const start = new THREE.Vector3(...comp.start);
+                    const end = new THREE.Vector3(...comp.end);
+                    const distance = start.distanceTo(end);
+                    
+                    const geometry = new THREE.CylinderGeometry(comp.diameter/2, comp.diameter/2, distance, 32);
+                    const material = new THREE.MeshPhongMaterial({ color: 0x0000ff }); // Blue for pipe
+                    const cylinder = new THREE.Mesh(geometry, material);
+                    
+                    // Position and Rotate
+                    // Cylinder is created vertical (Y-axis), need to orient it
+                    const midpoint = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+                    cylinder.position.copy(midpoint);
+                    
+                    cylinder.lookAt(end);
+                    // Cylinder defaults to facing Y, lookAt faces Z. Need to adjust quaternion.
+                    // Actually, simple way: lookAt aligns positive Z. 
+                    // Cylinder geometry is along Y. 
+                    // So rotate X by 90 deg?
+                    // Let's use a simpler approach or quaternion math.
+                    cylinder.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().sub(start).normalize());
+                    
+                    scene.add(cylinder);
+
+                } else if (comp.type === 'valve') {
+                    const geometry = new THREE.SphereGeometry(0.3, 32, 32);
+                    const material = new THREE.MeshPhongMaterial({ color: 0xff0000 });
+                    const valve = new THREE.Mesh(geometry, material);
+                    valve.position.set(...comp.position);
+                    scene.add(valve);
+                
+                } else if (comp.type === 'tank') {
+                    const geometry = new THREE.CylinderGeometry(comp.radius, comp.radius, comp.height, 32);
+                    const material = new THREE.MeshPhongMaterial({ color: 0x00ff00 });
+                    const tank = new THREE.Mesh(geometry, material);
+                    // Standard tank vertical
+                    tank.position.set(comp.center[0], comp.center[1] + comp.height/2, comp.center[2]);
+                    scene.add(tank);
+                }
+            });
+        }
+
+        camera.position.z = 15;
+        camera.position.y = 5;
+        camera.lookAt(0,0,0);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+        
+        // Handle resize
+        window.addEventListener('resize', onWindowResize, false);
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>

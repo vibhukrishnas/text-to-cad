@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+ezdxf
+pydantic
+streamlit
+requests
+python-dotenv
+openai
